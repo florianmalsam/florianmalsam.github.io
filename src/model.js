@@ -488,9 +488,10 @@ export function playerMatchBreakdown(state, playerId) {
     if (!entry) return rows;
     const player = state.players.find(item => item.id === playerId);
     const matchEntries = state.entries.filter(item => item.matchId === match.id);
-    const beitrag = player?.isExemptFromPoints ? 0 : entryEffort(entry, points, matchLineScale(state, matchEntries, points));
+    const infoBeitrag = entryEffort(entry, points, matchLineScale(state, matchEntries, points));
+    const beitrag = player?.isExemptFromPoints ? 0 : infoBeitrag;
     const zielbeitrag = entry.played && !player?.isExemptFromPoints ? matchFactor(state, match.id) : 0;
-    rows.push({ matchId: match.id, date: match.date, opponent: match.opponent, played: entry.played, zielbeitrag, beitrag });
+    rows.push({ matchId: match.id, date: match.date, opponent: match.opponent, played: entry.played, zielbeitrag, beitrag, infoBeitrag });
     return rows;
   }, []);
 }

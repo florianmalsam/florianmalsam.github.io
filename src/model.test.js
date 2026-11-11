@@ -395,6 +395,7 @@ test('Außerhalb der Wertung erfasste Dienste bleiben im Spielerkonto, aber nich
   assert.equal(ben.scoreSoll, 1.5);
   assert.equal(matchFactor(state, 'ST01'), 1.5);
   assert.equal(playerMatchBreakdown(state, 'COACH')[0].beitrag, 0);
+  assert.equal(playerMatchBreakdown(state, 'COACH')[0].infoBeitrag, 3);
   assert.ok(Math.abs([anna, ben, coach].reduce((total, player) => total + player.scoreIst - player.scoreSoll, 0)) < 1e-10);
 });
 

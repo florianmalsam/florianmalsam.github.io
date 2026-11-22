@@ -40,11 +40,12 @@ function IconButton({ label, children, className = '', ...props }) {
   return <button className={`icon-button ${className}`} title={label} aria-label={label} {...props}>{children}</button>;
 }
 
-function SortHeader({ field, label, sort, onSort, className = '', children }) {
-  const active = sort.field === field;
-  const nextDirection = active && sort.direction === 'asc' ? 'desc' : 'asc';
+function SortHeader({ field, sortField = field, label, sortLabel = label, sort, onSort, className = '', children }) {
+  const active = sort.field === field || sort.field === sortField;
+  const defaultDirection = sortField === 'performance' ? 'desc' : 'asc';
+  const nextDirection = sort.field === sortField ? (sort.direction === 'asc' ? 'desc' : 'asc') : defaultDirection;
   return <th scope="col" className={className} aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : undefined}>
-    <span className="stats-header-label"><button type="button" className="stats-sort-button" title={`${label} ${nextDirection === 'asc' ? 'aufsteigend' : 'absteigend'} sortieren`} onClick={() => onSort(current => ({ field, direction: current.field === field && current.direction === 'asc' ? 'desc' : 'asc' }))}>
+    <span className="stats-header-label"><button type="button" className="stats-sort-button" title={`${sortLabel} ${nextDirection === 'asc' ? 'aufsteigend' : 'absteigend'} sortieren`} onClick={() => onSort(current => ({ field: sortField, direction: current.field === sortField ? (current.direction === 'asc' ? 'desc' : 'asc') : defaultDirection }))}>
       {label}<span className="stats-sort-indicator" aria-hidden="true">{active && (sort.direction === 'asc' ? <ArrowUp size={13} /> : <ArrowDown size={13} />)}</span>
     </button>{children}</span>
   </th>;
@@ -82,10 +83,20 @@ function ScoreHelp({ label, text }) {
 }
 
 function Avatar({ name, index = 0, scoreSoll, scoreIst, excluded = false }) {
-  const ratio = scoreSoll > 0 ? scoreIst / scoreSoll : null;
-  const hue = excluded ? 120 : ratio === null ? null : Math.round(120 * Math.min(ratio, 1));
+  const hue = avatarHue(scoreSoll, scoreIst, excluded);
   const style = hue === null ? undefined : { backgroundColor: `hsl(${hue} 75% 89%)`, color: `hsl(${hue} 60% 30%)` };
   return <span className={`avatar avatar-${index % 4}`} style={style} title={excluded ? 'Außerhalb der Wertung' : undefined} aria-hidden="true">{excluded ? <Star size={18} fill="currentColor" strokeWidth={2} /> : initials(name)}</span>;
+}
+
+function avatarHue(scoreSoll, scoreIst, excluded) {
+  if (excluded) return 120;
+  const ratio = scoreSoll > 0 ? scoreIst / scoreSoll : null;
+  return ratio === null ? null : Math.round(120 * Math.min(ratio, 1));
+}
+
+function performanceRatio(player) {
+  if (player.isExemptFromPoints) return Number.POSITIVE_INFINITY;
+  return player.scoreSoll > 0 ? player.scoreIst / player.scoreSoll : null;
 }
 
 function Modal({ title, children, onClose, wide = false, dismissible = true }) {
@@ -399,9 +410,17 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
   const baselineSaved = useRef(false);
   const match = data.matches.find(item => item.id === selectedId);
   const totals = statistics(data).map(player => ({ ...player, scoreIstCounted: player.scoreIst, scoreIst: player.contributionPoints })).sort((first, second) => {
-    const firstValue = first[statsSort.field];
-    const secondValue = second[statsSort.field];
-    const comparison = typeof firstValue === 'string' ? firstValue.localeCompare(secondValue, 'de-DE', { numeric: true }) : firstValue - secondValue;
+    let comparison;
+    if (statsSort.field === 'performance') {
+      const firstPerformance = performanceRatio(first);
+      const secondPerformance = performanceRatio(second);
+      comparison = firstPerformance === secondPerformance ? 0 : firstPerformance === null ? -1 : secondPerformance === null ? 1 : firstPerformance - secondPerformance;
+      if (comparison === 0) comparison = first.name.localeCompare(second.name, 'de-DE', { numeric: true });
+    } else {
+      const firstValue = first[statsSort.field];
+      const secondValue = second[statsSort.field];
+      comparison = typeof firstValue === 'string' ? firstValue.localeCompare(secondValue, 'de-DE', { numeric: true }) : firstValue - secondValue;
+    }
     return statsSort.direction === 'asc' ? comparison : -comparison;
   });
   const totalsById = new Map(totals.map(player => [player.id, player]));
@@ -563,7 +582,7 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
       <div className="team-section-heading"><h3>Die Mannschaftsbilanz</h3></div>
       <div className="table-toolbar"><div className="search-box"><Search size={17} /><input placeholder="Spieler suchen …" aria-label="Mannschaft nach Spieler filtern" value={query} onChange={event => setQuery(event.target.value)} /></div><span className="roster-counter">Alle Spieltage</span></div>
       <div className="stats-scroll"><table className={`stats-table ${showDutyDetails ? 'show-duty-details' : ''}`}><thead><tr>
-        {[['name', 'Spieler'], ['played', 'Gespielt'], ['drove', 'Fahrtage'], ['km', 'Kilometer'], ...dutyOptions, ['extra', 'Extra']].map(([field, label]) => <SortHeader key={field} field={field} label={label} sort={statsSort} onSort={setStatsSort} />)}
+        {[['name', 'Spieler'], ['played', 'Gespielt'], ['drove', 'Fahrtage'], ['km', 'Kilometer'], ...dutyOptions, ['extra', 'Extra']].map(([field, label]) => <SortHeader key={field} field={field} sortField={field === 'name' ? 'performance' : field} sortLabel={field === 'name' ? 'Spieler nach Icon-Färbung' : label} label={label} sort={statsSort} onSort={setStatsSort} />)}
         <SortHeader field="scoreSoll" label="Zielbeitrag" sort={statsSort} onSort={setStatsSort} className="score-column score-column-soll"><ScoreHelp label="Zielbeitrag erklären" text="Dein anteiliger Teamaufwand. Dienste, Fahren und Extra-Punkte werden nach SOLL-Faktor auf die Teilnehmenden verteilt." /></SortHeader>
         <SortHeader field="contributionPoints" label="Beitrag" sort={statsSort} onSort={setStatsSort} className="score-column score-column-ist"><ScoreHelp label="Beitrag erklären" text="Erfasste Punkte aus Diensten. Bei Spielern außerhalb der Wertung werden sie angezeigt, aber nicht ins gewertete IST oder SOLL übernommen." /><IconButton className={`contribution-details-toggle ${showDutyDetails ? 'is-open' : ''}`} label={showDutyDetails ? 'Dienst- und Extra-Details ausblenden' : 'Dienst- und Extra-Details einblenden'} aria-expanded={showDutyDetails} onClick={() => setShowDutyDetails(current => !current)}><ChevronDown size={15} /></IconButton></SortHeader>
         <SortHeader field="reimbursement" label="Erstattung" sort={statsSort} onSort={setStatsSort} /><th scope="col" aria-label="Aktionen" />

@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, Beer, CalendarDays, Car, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Euro, ExternalLink, Eye, EyeOff, History, LogOut, MapPin, Pencil, Plus, RefreshCw, Search, Settings, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
-import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
+import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
 import Expenses, { ExpenseForm, ReimbursementForm, TreasurySummary } from './Expenses.jsx';
 import FinanceJournal from './FinanceJournal.jsx';
 
@@ -10,6 +10,10 @@ const euro = value => new Intl.NumberFormat('de-DE', { style: 'currency', curren
 const dateLabel = value => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
 const shortDate = value => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(`${value}T12:00:00`));
 const initials = name => name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
+const beerSponsor = (data, entry) => {
+  const sponsorId = entry.sponsorId ?? entry.playerId;
+  return sponsorId === MECKATZER_SPONSOR_ID ? 'Meckatzer' : data.players.find(player => player.id === sponsorId)?.name || 'Unbekannter Sponsor';
+};
 const dutyOptions = [['ref1', '1. Schiri'], ['ref2', '2. Schiri'], ['table', 'Tafel'], ['lines', 'Linien'], ['tablet', 'Tablet']];
 
 function DutySelect({ entry, name, disabled, onChange }) {
@@ -173,23 +177,23 @@ function PlayerForm({ data, player, onSave, onClose, fromRoster }) {
 }
 
 function BeerEntryForm({ data, entry, onSave, onClose }) {
-  const [values, setValues] = useState(entry || { playerId: data.players[0]?.id || '', date: new Date().toLocaleDateString('en-CA'), crates: 1, note: '' });
+  const [values, setValues] = useState(entry || { sponsorId: data.players[0]?.id || MECKATZER_SPONSOR_ID, date: new Date().toLocaleDateString('en-CA'), crates: 1, note: '' });
   const [error, setError] = useState('');
   const field = (key, value) => setValues(current => ({ ...current, [key]: value }));
   return <Modal title={entry ? 'Biereintrag bearbeiten' : 'Kiste eintragen'} onClose={onClose}>
     <form onSubmit={event => {
       event.preventDefault();
       try {
-        const item = { id: entry?.id || crypto.randomUUID(), playerId: values.playerId, date: values.date, crates: Number(values.crates), note: values.note.trim() };
+        const item = { id: entry?.id || crypto.randomUUID(), sponsorId: values.sponsorId ?? entry?.playerId, date: values.date, crates: Number(values.crates), note: values.note.trim() };
         const beerEntries = entry ? (data.beerEntries || []).map(current => current.id === entry.id ? item : current) : [...(data.beerEntries || []), item];
         onSave(validateState({ ...data, beerEntries }));
       } catch (caught) { setError(caught.message); }
     }}>
-      <label className="field">Spieler<select autoFocus required value={values.playerId} onChange={event => field('playerId', event.target.value)}>{data.players.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
+      <label className="field">Sponsor<select autoFocus required value={values.sponsorId ?? values.playerId} onChange={event => field('sponsorId', event.target.value)}>{data.players.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}<option value={MECKATZER_SPONSOR_ID}>Meckatzer</option></select></label>
       <div className="form-grid"><label className="field">Datum<input type="date" required value={values.date} onChange={event => field('date', event.target.value)} /></label><label className="field">Kisten<input type="number" required min="1" step="1" value={values.crates} onChange={event => field('crates', event.target.value)} /></label></div>
       <label className="field">Anlass oder Kommentar <span className="optional-label">Optional</span><input maxLength={160} placeholder="Training, Auswärtsspiel …" value={values.note} onChange={event => field('note', event.target.value)} /></label>
       {error && <p className="form-error" role="alert">{error}</p>}
-      <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Abbrechen</button><button className="button primary" disabled={!data.players.length}><Check size={17} />{entry ? 'Speichern' : 'Eintragen'}</button></div>
+      <div className="modal-actions"><button type="button" className="button secondary" onClick={onClose}>Abbrechen</button><button className="button primary"><Check size={17} />{entry ? 'Speichern' : 'Eintragen'}</button></div>
     </form>
   </Modal>;
 }
@@ -531,13 +535,13 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
       </main>
     </div> : view === 'teamlife' ? <main className="team-page teamlife-page">
       <div className="breadcrumb"><button type="button" className="text-button" onClick={() => setView('matches')}>Spieltage</button><ChevronRight size={13} /><span>Teamleben</span></div>
-      <div className="team-heading"><div><span className="eyebrow">ABSEITS DER MANNSCHAFTSKASSE</span><h1>Teamleben</h1><p>Getränke fürs Team</p></div><button className="button primary" disabled={readOnly || !data.players.length} onClick={() => setDialog({ type: 'beerEntry' })}><Plus size={17} />Kiste eintragen</button></div>
+      <div className="team-heading"><div><span className="eyebrow">ABSEITS DER MANNSCHAFTSKASSE</span><h1>Teamleben</h1><p>Getränke fürs Team</p></div><button className="button primary" disabled={readOnly} onClick={() => setDialog({ type: 'beerEntry' })}><Plus size={17} />Kiste eintragen</button></div>
       <section className="beer-summary" aria-label="Bierkisten dieses Jahr"><Beer size={19} /><div><strong>{cratesThisYear}</strong><span>{cratesThisYear === 1 ? 'Kiste dieses Jahr' : 'Kisten dieses Jahr'}</span></div><small>{currentYear}</small></section>
       <section className="beer-history" aria-label="Bierliste"><h2>Zuletzt gebracht <span>{beerEntries.length}</span></h2>
         {sortedBeerEntries.length ? <div className="beer-list">{sortedBeerEntries.map(entry => {
-          const player = data.players.find(item => item.id === entry.playerId);
-          return <article className="beer-entry" key={entry.id}><div className="beer-entry-date"><strong>{new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(`${entry.date}T12:00:00`)).replace('.', '')}</strong><span>{new Date(`${entry.date}T12:00:00`).getFullYear()}</span></div><div className="beer-entry-details"><strong>{player?.name || 'Unbekannter Spieler'}</strong>{entry.note && <span>{entry.note}</span>}</div><span className="beer-entry-quantity">{entry.crates} {entry.crates === 1 ? 'Kiste' : 'Kisten'}</span><div className="beer-entry-actions"><IconButton label={`Biereintrag von ${player?.name || 'Spieler'} bearbeiten`} disabled={readOnly} onClick={() => setDialog({ type: 'beerEntry', entry })}><Pencil size={15} /></IconButton><IconButton label={`Biereintrag von ${player?.name || 'Spieler'} löschen`} className="danger-hover" disabled={readOnly} onClick={() => setDialog({ type: 'deleteBeerEntry', entry, playerName: player?.name || 'Spieler' })}><Trash2 size={15} /></IconButton></div></article>;
-        })}</div> : <div className="beer-empty"><Beer size={26} /><p>Noch keine Kiste eingetragen.</p>{!readOnly && data.players.length > 0 && <button className="text-button" onClick={() => setDialog({ type: 'beerEntry' })}><Plus size={15} />Ersten Eintrag hinzufügen</button>}</div>}
+          const sponsor = beerSponsor(data, entry);
+          return <article className="beer-entry" key={entry.id}><div className="beer-entry-date"><strong>{new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(`${entry.date}T12:00:00`)).replace('.', '')}</strong><span>{new Date(`${entry.date}T12:00:00`).getFullYear()}</span></div><div className="beer-entry-details"><strong>{sponsor}</strong>{entry.note && <span>{entry.note}</span>}</div><span className="beer-entry-quantity">{entry.crates} {entry.crates === 1 ? 'Kiste' : 'Kisten'}</span><div className="beer-entry-actions"><IconButton label={`Biereintrag von ${sponsor} bearbeiten`} disabled={readOnly} onClick={() => setDialog({ type: 'beerEntry', entry })}><Pencil size={15} /></IconButton><IconButton label={`Biereintrag von ${sponsor} löschen`} className="danger-hover" disabled={readOnly} onClick={() => setDialog({ type: 'deleteBeerEntry', entry, playerName: sponsor })}><Trash2 size={15} /></IconButton></div></article>;
+        })}</div> : <div className="beer-empty"><Beer size={26} /><p>Noch keine Kiste eingetragen.</p>{!readOnly && <button className="text-button" onClick={() => setDialog({ type: 'beerEntry' })}><Plus size={15} />Ersten Eintrag hinzufügen</button>}</div>}
       </section>
     </main> : view === 'vlw' ? <VlwBrowser readOnly={readOnly} /> : view === 'expenses' ? <main className="team-page expenses-page">
       <div className="breadcrumb">Dein Team <ChevronRight size={13} /><span>Finanzen</span></div>
@@ -602,7 +606,7 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
         setNotice({ text: 'Dieser Spieler ist mit Ausgaben verknüpft. Bitte zuerst die Ausgaben einem anderen Spieler oder der Mannschaftskasse zuordnen.', error: true });
         return;
       }
-      if (dialog.type === 'deletePlayer' && beerEntries.some(entry => entry.playerId === dialog.player.id)) {
+      if (dialog.type === 'deletePlayer' && beerEntries.some(entry => (entry.sponsorId ?? entry.playerId) === dialog.player.id)) {
         closeDialog();
         setNotice({ text: 'Dieser Spieler ist mit Biereinträgen verknüpft. Bitte zuerst die Einträge im Teamleben bearbeiten oder löschen.', error: true });
         return;

@@ -91,7 +91,8 @@
  *
  * BierEintrag {
  *   id: Text                           Eindeutig innerhalb der Biereinträge
- *   playerId: Spieler.id
+ *   sponsorId?: Spieler.id | Meckatzer-ID
+ *   playerId?: Spieler.id              Rückwärtskompatibilität für ältere Einträge
  *   date: Datum
  *   crates: positive ganze Zahl        Anzahl mitgebrachter Kisten
  *   note: Text                         Darf leer sein
@@ -127,6 +128,7 @@
 export const STORAGE_KEY = 'seitenwechsel-v1';
 export const DEFAULT_DUTY_POINTS = { ref1: 3, ref2: 2, table: 1, lines: 1, tablet: 1, drive: 1 };
 export const DEFAULT_LINE_POINTS_CAP = 2;
+export const MECKATZER_SPONSOR_ID = 'sponsor-meckatzer';
 export const EXPENSE_CATEGORIES = { catering: 'Verpflegung', marketing: 'Marketing', equipment: 'Material', other: 'Sonstiges' };
 export const INCOME_CATEGORIES = { catering: 'Verpflegung', sponsorship: 'Sponsoring', contribution: 'Beiträge', donation: 'Spenden', other: 'Sonstiges' };
 export const REIMBURSEMENT_STATUSES = { not_required: 'Nicht nötig', open: 'Offen', partial: 'Teilweise erstattet', reimbursed: 'Erstattet' };
@@ -293,6 +295,7 @@ export function validateState(state) {
   const names = new Set();
   for (const player of state.players) {
     if (typeof player.id !== 'string' || !player.id || playerIds.has(player.id)) throw new Error('Spieler-IDs müssen eindeutig sein.');
+    if (player.id === MECKATZER_SPONSOR_ID) throw new Error('Diese Spieler-ID ist für den Meckatzer-Sponsor reserviert.');
     if (typeof player.name !== 'string' || !normalizedName(player.name) || names.has(normalizedName(player.name))) throw new Error('Spielernamen müssen ausgefüllt und eindeutig sein. Bei gleichen Vornamen bitte Nachnamen ergänzen.');
     if (player.isExemptFromPoints !== undefined && typeof player.isExemptFromPoints !== 'boolean') throw new Error('Außerhalb der Wertung muss als Ja/Nein-Wert gespeichert sein.');
     playerIds.add(player.id);
@@ -303,7 +306,9 @@ export function validateState(state) {
   for (const entry of state.beerEntries || []) {
     if (!entry || typeof entry.id !== 'string' || !entry.id || beerEntryIds.has(entry.id)) throw new Error('Biereinträge müssen eindeutige IDs haben.');
     beerEntryIds.add(entry.id);
-    if (!playerIds.has(entry.playerId)) throw new Error('Ein Biereintrag verweist auf einen unbekannten Spieler.');
+    if (entry.playerId !== undefined && !playerIds.has(entry.playerId)) throw new Error('Ein Biereintrag verweist auf einen unbekannten Spieler.');
+    const sponsorId = entry.sponsorId ?? entry.playerId;
+    if (!playerIds.has(sponsorId) && sponsorId !== MECKATZER_SPONSOR_ID) throw new Error('Ein Biereintrag verweist auf einen unbekannten Sponsor oder Spieler.');
     if (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date) || !Number.isFinite(Date.parse(entry.date)) || new Date(`${entry.date}T12:00:00Z`).toISOString().slice(0, 10) !== entry.date) throw new Error('Bitte ein gültiges Bierdatum wählen.');
     if (!Number.isSafeInteger(entry.crates) || entry.crates < 1) throw new Error('Die Anzahl der Kisten muss mindestens 1 sein.');
     if (typeof entry.note !== 'string') throw new Error('Der Bier-Kommentar muss Text sein.');

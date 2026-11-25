@@ -135,6 +135,10 @@ export const REIMBURSEMENT_STATUSES = { not_required: 'Nicht nötig', open: 'Off
 export const JOURNAL_ACTIONS = { baseline: 'Startbestand', create: 'Angelegt', update: 'Geändert', delete: 'Gelöscht' };
 export const JOURNAL_KINDS = { treasury: 'Kasse', opening: 'Anfangsbestand', income: 'Einnahme', expense: 'Ausgabe' };
 
+export function meckatzerCratesUsed(beerEntries) {
+  return beerEntries.reduce((total, entry) => total + ((entry.sponsorId ?? entry.playerId) === MECKATZER_SPONSOR_ID ? entry.crates : 0), 0);
+}
+
 function journalSnapshot(state, kind, item) {
   if (!item) return null;
   const snapshot = { id: item.id, date: item.date, description: item.description, amountCents: item.amountCents, category: item.category, matchId: item.matchId, note: item.note, matchName: state.matches.find(match => match.id === item.matchId)?.opponent || '' };

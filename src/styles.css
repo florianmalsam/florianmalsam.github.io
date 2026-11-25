@@ -181,6 +181,8 @@ input::placeholder { color: #7891b5; }
 .beer-summary strong { color: #071a3d; font-size: 23px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .beer-summary span { color: #6f89b0; font-size: 11px; }
 .beer-summary > small { margin-left: auto; color: #7891b5; font-size: 11px; }
+.beer-summary.beer-year-summary { margin-bottom: 0; }
+.beer-summary.beer-sponsor-summary { margin-top: 0; border-top: 0; }
 .beer-history h2 { display: flex; align-items: center; gap: 9px; margin-bottom: 10px; color: #071a3d; font-size: 15px; }
 .beer-history h2 > span { display: inline-grid; place-items: center; min-width: 22px; height: 21px; padding-inline: 6px; border-radius: 5px; background: #eaf2ff; color: #46658f; font-size: 10px; font-weight: 600; }
 .beer-list { border-top: 1px solid var(--line); }

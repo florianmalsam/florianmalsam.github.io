@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exampleData, validateState, statistics, matchFactor, playerMatchBreakdown, addEntry, addPlayer, updateEntry, nextMatchId, expenseTotals, expenseReimbursementOverview, expensePayer, removePlayer, incomeTotal, treasuryTotals, moneyCents, initializeFinanceJournal, recordFinanceChanges, resetFinances, reimburseExpense, MECKATZER_SPONSOR_ID } from './model.js';
+import { exampleData, validateState, statistics, matchFactor, playerMatchBreakdown, addEntry, addPlayer, updateEntry, nextMatchId, expenseTotals, expenseReimbursementOverview, expensePayer, removePlayer, incomeTotal, treasuryTotals, moneyCents, initializeFinanceJournal, recordFinanceChanges, resetFinances, reimburseExpense, MECKATZER_SPONSOR_ID, meckatzerCratesUsed } from './model.js';
 
 const sampleExpense = { id: 'E1', date: '2026-10-17', description: 'Getränke', amountCents: 4250, category: 'catering', matchId: 'ST01', paidByPlayerId: 'P1', reimbursementStatus: 'open', note: '' };
 
@@ -54,6 +54,18 @@ test('Biereinträge bleiben getrennt vom Finanzjournal und alte Backups bleiben 
   assert.throws(() => validateState({ ...original, beerEntries: [{ id: 'B3', sponsorId: 'unknown', date: '2026-10-12', crates: 1, note: '' }] }), /unbekannten Sponsor/);
   assert.throws(() => validateState({ ...next, beerEntries: [{ ...next.beerEntries[0], crates: 0 }] }), /mindestens 1/);
   assert.throws(() => validateState({ ...next, beerEntries: [{ ...next.beerEntries[0], date: '2026-02-30' }] }), /gültiges Bierdatum/);
+});
+
+test('Meckatzer-Bestand zählt Kisten über alle Jahre und ignoriert andere Sponsoren', () => {
+  const entries = [
+    { sponsorId: MECKATZER_SPONSOR_ID, date: '2025-12-31', crates: 2 },
+    { sponsorId: MECKATZER_SPONSOR_ID, date: '2026-01-01', crates: 3 },
+    { sponsorId: 'P1', date: '2026-01-02', crates: 4 },
+    { playerId: 'P1', date: '2026-01-03', crates: 1 },
+  ];
+  assert.equal(meckatzerCratesUsed([]), 0);
+  assert.equal(meckatzerCratesUsed(entries), 5);
+  assert.equal(meckatzerCratesUsed(entries.slice(1)), 3);
 });
 
 test('Journal behält offene Auslagen, Erstattungen, Änderungen und Löschungen mit Kassenständen', () => {

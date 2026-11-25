@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, Beer, CalendarDays, Car, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Euro, ExternalLink, Eye, EyeOff, History, LogOut, MapPin, Pencil, Plus, RefreshCw, Search, Settings, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
-import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
+import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
 import Expenses, { ExpenseForm, ReimbursementForm, TreasurySummary } from './Expenses.jsx';
 import FinanceJournal from './FinanceJournal.jsx';
 
@@ -10,6 +10,7 @@ const euro = value => new Intl.NumberFormat('de-DE', { style: 'currency', curren
 const dateLabel = value => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'long', year: 'numeric' }).format(new Date(`${value}T12:00:00`));
 const shortDate = value => new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(`${value}T12:00:00`));
 const initials = name => name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase();
+const MECKATZER_CRATES = 10;
 const beerSponsor = (data, entry) => {
   const sponsorId = entry.sponsorId ?? entry.playerId;
   return sponsorId === MECKATZER_SPONSOR_ID ? 'Meckatzer' : data.players.find(player => player.id === sponsorId)?.name || 'Unbekannter Sponsor';
@@ -499,6 +500,8 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
   const beerEntries = data.beerEntries || [];
   const currentYear = new Date().getFullYear();
   const cratesThisYear = beerEntries.filter(entry => entry.date.startsWith(String(currentYear))).reduce((total, entry) => total + entry.crates, 0);
+  const meckatzerUsed = meckatzerCratesUsed(beerEntries);
+  const meckatzerRemaining = Math.max(0, MECKATZER_CRATES - meckatzerUsed);
   const sortedBeerEntries = [...beerEntries].sort((first, second) => second.date.localeCompare(first.date));
 
   return <div className="app">
@@ -555,7 +558,8 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
     </div> : view === 'teamlife' ? <main className="team-page teamlife-page">
       <div className="breadcrumb"><button type="button" className="text-button" onClick={() => setView('matches')}>Spieltage</button><ChevronRight size={13} /><span>Teamleben</span></div>
       <div className="team-heading"><div><span className="eyebrow">ABSEITS DER MANNSCHAFTSKASSE</span><h1>Teamleben</h1><p>Getränke fürs Team</p></div><button className="button primary" disabled={readOnly} onClick={() => setDialog({ type: 'beerEntry' })}><Plus size={17} />Kiste eintragen</button></div>
-      <section className="beer-summary" aria-label="Bierkisten dieses Jahr"><Beer size={19} /><div><strong>{cratesThisYear}</strong><span>{cratesThisYear === 1 ? 'Kiste dieses Jahr' : 'Kisten dieses Jahr'}</span></div><small>{currentYear}</small></section>
+      <section className="beer-summary beer-year-summary" aria-label="Bierkisten dieses Jahr"><Beer size={19} /><div><strong>{cratesThisYear}</strong><span>{cratesThisYear === 1 ? 'Kiste dieses Jahr' : 'Kisten dieses Jahr'}</span></div><small>{currentYear}</small></section>
+      <section className="beer-summary beer-sponsor-summary" aria-label="Meckatzer Kistenbestand"><Beer size={19} /><div><strong>{meckatzerUsed} / {MECKATZER_CRATES}</strong><span>Meckatzer-Kisten verwendet</span></div><small>{meckatzerRemaining} {meckatzerRemaining === 1 ? 'Kiste' : 'Kisten'} übrig{meckatzerUsed > MECKATZER_CRATES && ` · ${meckatzerUsed - MECKATZER_CRATES} über dem Bestand erfasst`}</small></section>
       <section className="beer-history" aria-label="Bierliste"><h2>Zuletzt gebracht <span>{beerEntries.length}</span></h2>
         {sortedBeerEntries.length ? <div className="beer-list">{sortedBeerEntries.map(entry => {
           const sponsor = beerSponsor(data, entry);

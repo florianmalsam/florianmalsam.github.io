@@ -33,6 +33,8 @@
  *   id: Text                           Eindeutig; wird von anderen Daten referenziert
  *   name: Text                         Ausgefüllt und innerhalb des Teams eindeutig
  *   isExemptFromPoints?: Ja/Nein        Außerhalb der Punktewertung; Standard: nein
+ *   jerseyNumber?: Text               Trikotnummer aus Ziffern; leer = nicht eingetragen
+ *   jerseyPaid?: Ja/Nein               Trikot bezahlt; Standard: nein, getrennt von der Kasse
  * }
  *
  * Spieltag {
@@ -282,6 +284,13 @@ export function normalizedName(name) {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
 }
 
+export function jerseyOverview(players) {
+  return {
+    players: [...players].sort((first, second) => Number(Boolean(first.jerseyPaid)) - Number(Boolean(second.jerseyPaid)) || first.name.localeCompare(second.name, 'de-DE')),
+    paidTotal: players.filter(player => player.jerseyPaid).length * 35,
+  };
+}
+
 export function expensePayer(state, expense) {
   if (expense.paidByPlayerId === null) return 'Mannschaftskasse';
   if (expense.paidByPlayerId === undefined) return `${expense.paidBy} (Zuordnung offen)`;
@@ -302,6 +311,8 @@ export function validateState(state) {
     if (player.id === MECKATZER_SPONSOR_ID) throw new Error('Diese Spieler-ID ist für den Meckatzer-Sponsor reserviert.');
     if (typeof player.name !== 'string' || !normalizedName(player.name) || names.has(normalizedName(player.name))) throw new Error('Spielernamen müssen ausgefüllt und eindeutig sein. Bei gleichen Vornamen bitte Nachnamen ergänzen.');
     if (player.isExemptFromPoints !== undefined && typeof player.isExemptFromPoints !== 'boolean') throw new Error('Außerhalb der Wertung muss als Ja/Nein-Wert gespeichert sein.');
+    if (player.jerseyNumber !== undefined && (typeof player.jerseyNumber !== 'string' || !/^\d*$/.test(player.jerseyNumber))) throw new Error('Die Trikotnummer darf nur Ziffern enthalten.');
+    if (player.jerseyPaid !== undefined && typeof player.jerseyPaid !== 'boolean') throw new Error('Der Trikot-Zahlungsstatus muss als Ja/Nein-Wert gespeichert sein.');
     playerIds.add(player.id);
     names.add(normalizedName(player.name));
   }

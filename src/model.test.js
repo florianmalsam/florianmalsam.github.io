@@ -1,8 +1,29 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exampleData, validateState, statistics, matchFactor, playerMatchBreakdown, addEntry, addPlayer, updateEntry, nextMatchId, expenseTotals, expenseReimbursementOverview, expensePayer, removePlayer, incomeTotal, treasuryTotals, moneyCents, initializeFinanceJournal, recordFinanceChanges, resetFinances, reimburseExpense, MECKATZER_SPONSOR_ID, meckatzerCratesUsed } from './model.js';
+import { exampleData, validateState, statistics, matchFactor, playerMatchBreakdown, addEntry, addPlayer, updateEntry, nextMatchId, expenseTotals, expenseReimbursementOverview, expensePayer, removePlayer, incomeTotal, treasuryTotals, moneyCents, initializeFinanceJournal, recordFinanceChanges, resetFinances, reimburseExpense, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, jerseyOverview } from './model.js';
 
 const sampleExpense = { id: 'E1', date: '2026-10-17', description: 'Getränke', amountCents: 4250, category: 'catering', matchId: 'ST01', paidByPlayerId: 'P1', reimbursementStatus: 'open', note: '' };
+
+test('Trikots bleiben im Backup und getrennt von der Mannschaftskasse', () => {
+  const original = initializeFinanceJournal(exampleData());
+  const players = original.players.map((player, index) => index === 0 ? { ...player, jerseyNumber: '07', jerseyPaid: true } : player);
+  const updated = recordFinanceChanges(original, { ...original, players });
+  assert.deepEqual(validateState(JSON.parse(JSON.stringify(updated))), updated);
+  assert.equal(updated.players[0].jerseyNumber, '07');
+  assert.deepEqual(updated.financeJournal, original.financeJournal);
+  assert.equal(updated.treasuryBalanceCents, original.treasuryBalanceCents);
+  for (const jerseyNumber of [-1, '1.5', 'A']) assert.throws(() => validateState({ ...updated, players: [{ ...players[0], jerseyNumber }, ...players.slice(1)] }), /Trikotnummer/);
+  assert.throws(() => validateState({ ...updated, players: [{ ...players[0], jerseyPaid: 'ja' }, ...players.slice(1)] }), /Zahlungsstatus/);
+});
+
+test('Trikotübersicht sortiert offene Spieler zuerst und berechnet 35 Euro pro Zahlung', () => {
+  const players = [{ name: 'Zoe', jerseyPaid: true }, { name: 'Ben' }, { name: 'Anna', jerseyPaid: true }, { name: 'Clara', jerseyPaid: false }];
+  const overview = jerseyOverview(players);
+  assert.deepEqual(overview.players.map(player => player.name), ['Ben', 'Clara', 'Anna', 'Zoe']);
+  assert.equal(overview.paidTotal, 70);
+  assert.equal(jerseyOverview([]).paidTotal, 0);
+  assert.deepEqual(players.map(player => player.name), ['Zoe', 'Ben', 'Anna', 'Clara']);
+});
 
 test('partial reimbursements reduce cash and outstanding amounts incrementally and survive backup', () => {
   let state = initializeFinanceJournal({ ...exampleData(), treasuryOpeningBalanceCents: 10000, expenses: [sampleExpense] });

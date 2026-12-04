@@ -1,7 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, Beer, CalendarDays, Car, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Euro, ExternalLink, Eye, EyeOff, History, LogOut, MapPin, Pencil, Plus, RefreshCw, Search, Settings, ShieldCheck, Star, Trash2, Users, X } from 'lucide-react';
-import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
+import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, Beer, CalendarDays, Car, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Euro, ExternalLink, Eye, EyeOff, History, LogOut, MapPin, Pencil, Plus, RefreshCw, Search, Settings, ShieldCheck, Shirt, Star, Trash2, Users, X } from 'lucide-react';
+import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, jerseyOverview, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
 import Expenses, { ExpenseForm, ReimbursementForm, TreasurySummary } from './Expenses.jsx';
 import FinanceJournal from './FinanceJournal.jsx';
 
@@ -39,6 +39,20 @@ function loadData() {
 
 function IconButton({ label, children, className = '', ...props }) {
   return <button className={`icon-button ${className}`} title={label} aria-label={label} {...props}>{children}</button>;
+}
+
+function JerseyRow({ player, readOnly, onChange, onRevertPayment }) {
+  const [numberDraft, setNumberDraft] = useState(player.jerseyNumber ?? '');
+  const invalid = !/^\d*$/.test(numberDraft);
+  return <li className={`jersey-row ${player.jerseyPaid ? 'is-paid' : ''}`}>
+    <strong>{player.name}</strong>
+    <label className="jersey-number"><span>Trikot-Nr.</span><input type="text" inputMode="numeric" value={numberDraft} disabled={readOnly} aria-label={`Trikotnummer von ${player.name}`} aria-invalid={invalid} onChange={event => {
+      const value = event.target.value;
+      setNumberDraft(value);
+      if (/^\d*$/.test(value)) onChange({ jerseyNumber: value });
+    }} />{invalid && <small role="alert">Bitte nur Ziffern eingeben.</small>}</label>
+    <div className="jersey-payment">{player.jerseyPaid ? <><span><Check size={15} />Bezahlt</span>{!readOnly && <button type="button" className="jersey-revert" aria-label={`Zahlung von ${player.name} zurücksetzen`} onClick={onRevertPayment}>Zurücksetzen</button>}</> : <button type="button" className="button secondary jersey-pay-button" disabled={readOnly} aria-label={`${player.name} als bezahlt markieren`} onClick={() => onChange({ jerseyPaid: true })}>Als bezahlt markieren</button>}</div>
+  </li>;
 }
 
 function SortHeader({ field, sortField = field, label, sortLabel = label, sort, onSort, className = '', children }) {
@@ -503,12 +517,13 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
   const meckatzerUsed = meckatzerCratesUsed(beerEntries);
   const meckatzerRemaining = Math.max(0, MECKATZER_CRATES - meckatzerUsed);
   const sortedBeerEntries = [...beerEntries].sort((first, second) => second.date.localeCompare(first.date));
+  const jerseys = jerseyOverview(data.players);
 
   return <div className="app">
     <header className="topbar">
       <a className="brand" href="#" onClick={event => { event.preventDefault(); setView('matches'); }}><span className="brand-mark"><img src="/tsbLogoNeu-black.png" alt="TSB Ravensburg" /></span><span>H2 Stats</span></a>
       <nav className="main-nav" aria-label="Hauptnavigation"><button className={view === 'matches' ? 'active' : ''} onClick={() => { setView('matches'); setQuery(''); }}><CalendarDays size={18} />Spieltage</button><button className={view === 'team' ? 'active' : ''} onClick={() => { setView('team'); setQuery(''); }}><Users size={18} />Mannschaft</button><button className={view === 'expenses' ? 'active' : ''} onClick={() => setView('expenses')}><Euro size={18} />Finanzen</button><button className={view === 'vlw' ? 'active' : ''} aria-current={view === 'vlw' ? 'page' : undefined} onClick={() => setView('vlw')}><Search size={17} />VLW</button></nav>
-      <div className="header-tools"><span className={`save-status ${saveError || cloudStatus === 'error' ? 'save-failed' : ''}`} role="status"><span />{readOnly ? 'Nur Lesen' : saveError || cloudStatus === 'error' ? 'Nicht gespeichert' : cloudStatus === 'saving' ? 'Wird gespeichert …' : cloudStatus === 'saved' ? 'Gemeinsam gespeichert' : 'Lokal gespeichert'}</span><IconButton label="Teamleben" className={`teamlife-trigger ${view === 'teamlife' ? 'is-active' : ''}`} aria-current={view === 'teamlife' ? 'page' : undefined} onClick={() => setView('teamlife')}><Beer size={18} /></IconButton><div className="backup-tools"><IconButton label="Backup importieren" disabled={readOnly} onClick={() => fileInput.current.click()}><ArrowUpFromLine size={18} /></IconButton><IconButton label="Backup exportieren" onClick={exportData}><ArrowDownToLine size={18} /></IconButton>{onSignOut && <IconButton label="Abmelden" disabled={cloudStatus === 'saving'} onClick={onSignOut}><LogOut size={18} /></IconButton>}<IconButton label="Konfiguration" onClick={() => setDialog({ type: 'settings' })}><Settings size={18} /></IconButton></div><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importData} /></div>
+      <div className="header-tools"><span className={`save-status ${saveError || cloudStatus === 'error' ? 'save-failed' : ''}`} role="status"><span />{readOnly ? 'Nur Lesen' : saveError || cloudStatus === 'error' ? 'Nicht gespeichert' : cloudStatus === 'saving' ? 'Wird gespeichert …' : cloudStatus === 'saved' ? 'Gemeinsam gespeichert' : 'Lokal gespeichert'}</span><div className="header-team-tools"><IconButton label="Teamleben" className={`teamlife-trigger ${view === 'teamlife' ? 'is-active' : ''}`} aria-current={view === 'teamlife' ? 'page' : undefined} onClick={() => setView('teamlife')}><Beer size={18} /></IconButton><IconButton label="Trikots" className={`teamlife-trigger ${view === 'jerseys' ? 'is-active' : ''}`} aria-current={view === 'jerseys' ? 'page' : undefined} onClick={() => setView('jerseys')}><Shirt size={18} /></IconButton></div><div className="backup-tools"><IconButton label="Backup importieren" disabled={readOnly} onClick={() => fileInput.current.click()}><ArrowUpFromLine size={18} /></IconButton><IconButton label="Backup exportieren" onClick={exportData}><ArrowDownToLine size={18} /></IconButton>{onSignOut && <IconButton label="Abmelden" disabled={cloudStatus === 'saving'} onClick={onSignOut}><LogOut size={18} /></IconButton>}<IconButton label="Konfiguration" onClick={() => setDialog({ type: 'settings' })}><Settings size={18} /></IconButton></div><input ref={fileInput} type="file" accept=".json,application/json" hidden onChange={importData} /></div>
     </header>
 
     {view === 'matches' ? <div className="workspace">
@@ -566,6 +581,13 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
           return <article className="beer-entry" key={entry.id}><div className="beer-entry-date"><strong>{new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: 'short' }).format(new Date(`${entry.date}T12:00:00`)).replace('.', '')}</strong><span>{new Date(`${entry.date}T12:00:00`).getFullYear()}</span></div><div className="beer-entry-details"><strong>{sponsor}</strong>{entry.note && <span>{entry.note}</span>}</div><span className="beer-entry-quantity">{entry.crates} {entry.crates === 1 ? 'Kiste' : 'Kisten'}</span><div className="beer-entry-actions"><IconButton label={`Biereintrag von ${sponsor} bearbeiten`} disabled={readOnly} onClick={() => setDialog({ type: 'beerEntry', entry })}><Pencil size={15} /></IconButton><IconButton label={`Biereintrag von ${sponsor} löschen`} className="danger-hover" disabled={readOnly} onClick={() => setDialog({ type: 'deleteBeerEntry', entry, playerName: sponsor })}><Trash2 size={15} /></IconButton></div></article>;
         })}</div> : <div className="beer-empty"><Beer size={26} /><p>Noch keine Kiste eingetragen.</p>{!readOnly && <button className="text-button" onClick={() => setDialog({ type: 'beerEntry' })}><Plus size={15} />Ersten Eintrag hinzufügen</button>}</div>}
       </section>
+    </main> : view === 'jerseys' ? <main className="team-page teamlife-page">
+      <div className="breadcrumb"><button type="button" className="text-button" onClick={() => setView('matches')}>Spieltage</button><ChevronRight size={13} /><span>Trikots</span></div>
+      <div className="team-heading"><div><span className="eyebrow">MANNSCHAFT</span><h1>Trikots</h1><p>Trikotnummern und Zahlungen im Überblick</p></div></div>
+      <section className="beer-summary" aria-label="Bezahlte Trikots"><Euro size={19} /><div><strong>{euro(jerseys.paidTotal)}</strong><span>Bezahlt · 35 € pro Spieler</span></div></section>
+      <section className="beer-history" aria-label="Trikotliste"><h2>Spieler <span>{jerseys.players.length}</span></h2>
+        {jerseys.players.length ? <ul className="jersey-list">{jerseys.players.map(player => <JerseyRow key={player.id} player={player} readOnly={readOnly} onChange={patch => commit({ ...data, players: data.players.map(item => item.id === player.id ? { ...item, ...patch } : item) })} onRevertPayment={() => setDialog({ type: 'revertJerseyPayment', player })} />)}</ul> : <p className="empty-copy">Noch keine Spieler angelegt.</p>}
+      </section>
     </main> : view === 'vlw' ? <VlwBrowser readOnly={readOnly} /> : view === 'expenses' ? <main className="team-page expenses-page">
       <div className="breadcrumb">Dein Team <ChevronRight size={13} /><span>Finanzen</span></div>
       <div className="team-heading"><div><span className="eyebrow">MANNSCHAFTSFINANZEN</span><h1>Mannschaftskasse</h1></div><button className="button secondary danger-hover" title={!onResetFinances ? 'Nur mit Admin-Anmeldung verfügbar' : 'Verlauf löschen und Kasse auf 0 setzen'} disabled={readOnly || !onResetFinances || cloudStatus === 'saving' || cloudStatus === 'error'} onClick={() => setDialog({ type: 'resetFinances' })}><Trash2 size={17} />Kasse zurücksetzen</button></div>
@@ -603,6 +625,7 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
     </Modal>}
     {dialog?.type === 'beerEntry' && <BeerEntryForm key={dialog.entry?.id || 'new-beer-entry'} data={data} entry={dialog.entry} onClose={closeDialog} onSave={next => { if (commit(next, dialog.entry ? 'Biereintrag aktualisiert.' : 'Kiste eingetragen.')) closeDialog(); }} />}
     {dialog?.type === 'deleteBeerEntry' && <Modal title="Biereintrag löschen?" onClose={closeDialog}><p className="confirm-copy">Der Eintrag von {dialog.playerName} wird endgültig gelöscht.</p><div className="modal-actions"><button type="button" className="button secondary" onClick={closeDialog}>Abbrechen</button><button type="button" className="button danger" disabled={readOnly} onClick={() => { if (commit({ ...data, beerEntries: beerEntries.filter(entry => entry.id !== dialog.entry.id) }, 'Biereintrag gelöscht.')) closeDialog(); }}><Trash2 size={16} />Endgültig löschen</button></div></Modal>}
+    {dialog?.type === 'revertJerseyPayment' && <Modal title="Trikotzahlung zurücksetzen?" onClose={closeDialog}><p className="confirm-copy">Die Zahlung von {dialog.player.name} wird wieder als offen markiert. Die bezahlte Gesamtsumme verringert sich um 35 €.</p><div className="modal-actions"><button type="button" className="button secondary" autoFocus onClick={closeDialog}>Abbrechen</button><button type="button" className="button danger" disabled={readOnly} onClick={() => { if (commit({ ...data, players: data.players.map(player => player.id === dialog.player.id ? { ...player, jerseyPaid: false } : player) }, 'Trikotzahlung zurückgesetzt.')) closeDialog(); }}>Zahlung zurücksetzen</button></div></Modal>}
     {dialog?.type === 'player' && <PlayerForm key={dialog.player?.id || 'new'} data={data} player={dialog.player} fromRoster={dialog.fromRoster} onClose={closeDialog} onSave={(next, playerId) => {
       const final = playerId ? addEntry(next, selectedId, playerId) : next;
       if (commit(final, dialog.player ? 'Spieler aktualisiert.' : 'Spieler angelegt.')) closeDialog();

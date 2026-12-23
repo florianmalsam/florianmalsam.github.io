@@ -25,7 +25,7 @@ export const JERSEYS = [
   { number: '43', size: 'XL', libero: false },
   { number: '44', size: 'XXL', libero: false },
   { number: '45', size: 'XXL', libero: false },
-  { number: '63', size: '', libero: true },
+  { number: '63', size: 'L', libero: true },
 ];
 
 export const JERSEY_NUMBERS = JERSEYS.map(jersey => jersey.number);

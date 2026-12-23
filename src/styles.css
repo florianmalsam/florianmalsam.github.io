@@ -198,6 +198,11 @@ input::placeholder { color: #7891b5; }
 .beer-entry-actions { display: flex; justify-content: flex-end; gap: 2px; }
 .beer-empty { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 46px 16px; border-block: 1px solid var(--line); color: #91a9cc; }
 .beer-empty p { color: #6f89b0; font-size: 13px; }
+.jersey-inventory { list-style: none; margin: 0 0 30px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.jersey-inventory li { display: flex; align-items: baseline; gap: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 5px; font-size: 12px; color: #6f89b0; }
+.jersey-inventory li.is-assigned { background: #f2f8f6; color: #21744c; }
+.jersey-inventory strong { min-width: 22px; color: #071a3d; font-size: 15px; font-variant-numeric: tabular-nums; }
+.jersey-inventory span { overflow-wrap: anywhere; }
 .jersey-list { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
 .jersey-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(110px, 150px) 180px; align-items: start; gap: 16px; padding: 14px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
 .jersey-row > strong { align-self: center; overflow-wrap: anywhere; }
@@ -616,4 +621,5 @@ input::placeholder { color: #7891b5; }
 .cloud-error-actions { display: flex; gap: 10px; flex-wrap: wrap; }
 .spinning { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-@media (max-width: 760px) { .login-page { display: flex; flex-direction: column; } .login-photo { min-height: 190px; height: 24dvh; } .login-photo img { padding: 10px 15vw 38px; } .login-photo > span { display: none; } .login-content { padding: 35px 25px; margin-block: 0; } .login-content > .brand { margin-bottom: 38px; } .login-title h1 { font-size: 25px; } .save-status { display: flex; font-size: 9px; } .header-tools { flex-wrap: wrap; justify-content: flex-end; max-width: 150px; row-gap: 5px; } }
+@media (max-width: 760px) { .login-page { display: flex; flex-direction: column; } .login-photo { min-height: 190px; height: 24dvh; } .login-photo img { padding: 10px 15vw 38px; } .login-photo > span { display: none; } .login-content { padding: 35px 25px; margin-block: 0; } .login-content > .brand { margin-bottom: 38px; } .login-title h1 { font-size: 25px; } .save-status { display: flex; font-size: 9px; } .header-tools { flex-wrap: wrap; justify-content: flex-end; max-width: 150px; row-gap: 5px; } }.jersey-info { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
+.jersey-info small { color: #46658f; font-size: 10px; font-weight: 600; }

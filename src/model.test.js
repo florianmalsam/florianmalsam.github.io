@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { exampleData, validateState, statistics, matchFactor, playerMatchBreakdown, addEntry, addPlayer, updateEntry, nextMatchId, expenseTotals, expenseReimbursementOverview, expensePayer, removePlayer, incomeTotal, treasuryTotals, moneyCents, initializeFinanceJournal, recordFinanceChanges, resetFinances, reimburseExpense, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, jerseyOverview } from './model.js';
+import { exampleData, validateState, statistics, matchFactor, playerMatchBreakdown, addEntry, addPlayer, updateEntry, nextMatchId, expenseTotals, expenseReimbursementOverview, expensePayer, removePlayer, incomeTotal, treasuryTotals, moneyCents, initializeFinanceJournal, recordFinanceChanges, resetFinances, reimburseExpense, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, jerseyOverview, jerseyAssignmentError, normalizeJerseyNumbers } from './model.js';
 
 const sampleExpense = { id: 'E1', date: '2026-10-17', description: 'Getränke', amountCents: 4250, category: 'catering', matchId: 'ST01', paidByPlayerId: 'P1', reimbursementStatus: 'open', note: '' };
 
@@ -23,6 +23,26 @@ test('Trikotübersicht sortiert offene Spieler zuerst und berechnet 35 Euro pro 
   assert.equal(overview.paidTotal, 70);
   assert.equal(jerseyOverview([]).paidTotal, 0);
   assert.deepEqual(players.map(player => player.name), ['Zoe', 'Ben', 'Anna', 'Clara']);
+});
+
+test('Trikots: mehrere pro Person, nur konfigurierte und jedes nur einmal', () => {
+  const available = ['1', '7', '10'];
+  const players = [{ id: 'A', name: 'Anna', jerseyNumber: '7, 10', jerseyPaid: true }, { id: 'B', name: 'Ben' }];
+  assert.equal(jerseyAssignmentError('1', 'B', players, available), '');
+  assert.equal(jerseyAssignmentError('1,,', 'B', players, available), '');
+  assert.match(jerseyAssignmentError('2', 'B', players, available), /existiert nicht/);
+  assert.match(jerseyAssignmentError('7', 'B', players, available), /Anna/);
+  assert.match(jerseyAssignmentError('1, 01', 'B', players, available), /doppelt/);
+  assert.match(jerseyAssignmentError('1;7', 'B', players, available), /Komma/);
+  assert.equal(jerseyAssignmentError('7', 'A', players, available), '');
+  assert.equal(normalizeJerseyNumbers('07 , 010', available), '7, 10');
+  const overview = jerseyOverview(players, [{ number: '1', size: 'M' }, { number: '7', size: 'XL', libero: true }, { number: '10', size: 'L' }]);
+  assert.deepEqual(overview.jerseys.map(jersey => [jersey.number, jersey.owners.map(owner => owner.name)]), [['1', []], ['7', ['Anna']], ['10', ['Anna']]]);
+  assert.deepEqual(overview.jerseys.map(jersey => [jersey.size, jersey.libero]), [['M', false], ['XL', true], ['L', false]]);
+  assert.equal(overview.paidTotal, 70);
+  assert.equal(jerseyOverview([{ id: 'C', name: 'Cem', jerseyNumber: '99' }], [{ number: '1' }]).jerseys.find(jersey => jersey.number === '99').configured, false);
+  const base = exampleData();
+  assert.doesNotThrow(() => validateState({ ...base, players: base.players.map((player, index) => index ? player : { ...player, jerseyNumber: '7, 10' }) }));
 });
 
 test('partial reimbursements reduce cash and outstanding amounts incrementally and survive backup', () => {

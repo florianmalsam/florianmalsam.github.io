@@ -1,9 +1,10 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowDownToLine, ArrowUp, ArrowUpFromLine, Beer, CalendarDays, Car, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, ClipboardList, Euro, ExternalLink, Eye, EyeOff, History, LogOut, MapPin, Pencil, Plus, RefreshCw, Search, Settings, ShieldCheck, Shirt, Star, Trash2, Users, X } from 'lucide-react';
-import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, jerseyOverview, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
+import { STORAGE_KEY, DEFAULT_LINE_POINTS_CAP, MECKATZER_SPONSOR_ID, meckatzerCratesUsed, jerseyOverview, jerseyAssignmentError, normalizeJerseyNumbers, parseJerseyNumbers, dutyPoints, exampleData, validateState, addPlayer, removePlayer, addEntry, updateEntry, matchFactor, playerMatchBreakdown, statistics, nextMatchId, initializeFinanceJournal, recordFinanceChanges, resetFinances } from './model.js';
 import Expenses, { ExpenseForm, ReimbursementForm, TreasurySummary } from './Expenses.jsx';
 import FinanceJournal from './FinanceJournal.jsx';
+import { JERSEYS, JERSEY_NUMBERS } from './jerseys.config.js';
 
 const number = value => new Intl.NumberFormat('de-DE', { maximumFractionDigits: 2 }).format(value);
 const euro = value => new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' }).format(value);
@@ -41,16 +42,17 @@ function IconButton({ label, children, className = '', ...props }) {
   return <button className={`icon-button ${className}`} title={label} aria-label={label} {...props}>{children}</button>;
 }
 
-function JerseyRow({ player, readOnly, onChange, onRevertPayment }) {
+function JerseyRow({ player, players, readOnly, onChange, onRevertPayment }) {
   const [numberDraft, setNumberDraft] = useState(player.jerseyNumber ?? '');
-  const invalid = !/^\d*$/.test(numberDraft);
+  const error = jerseyAssignmentError(numberDraft, player.id, players, JERSEY_NUMBERS);
+  const invalid = Boolean(error);
   return <li className={`jersey-row ${player.jerseyPaid ? 'is-paid' : ''}`}>
     <strong>{player.name}</strong>
-    <label className="jersey-number"><span>Trikot-Nr.</span><input type="text" inputMode="numeric" value={numberDraft} disabled={readOnly} aria-label={`Trikotnummer von ${player.name}`} aria-invalid={invalid} onChange={event => {
+    <label className="jersey-number"><span>Trikot-Nr.</span><input type="text" inputMode="numeric" placeholder="z. B. 7, 10" value={numberDraft} disabled={readOnly} aria-label={`Trikotnummer von ${player.name}`} aria-invalid={invalid} onChange={event => {
       const value = event.target.value;
       setNumberDraft(value);
-      if (/^\d*$/.test(value)) onChange({ jerseyNumber: value });
-    }} />{invalid && <small role="alert">Bitte nur Ziffern eingeben.</small>}</label>
+      if (!jerseyAssignmentError(value, player.id, players, JERSEY_NUMBERS)) onChange({ jerseyNumber: normalizeJerseyNumbers(value, JERSEY_NUMBERS) });
+    }} />{invalid && <small role="alert">{error}</small>}</label>
     <div className="jersey-payment">{player.jerseyPaid ? <><span><Check size={15} />Bezahlt</span>{!readOnly && <button type="button" className="jersey-revert" aria-label={`Zahlung von ${player.name} zurücksetzen`} onClick={onRevertPayment}>Zurücksetzen</button>}</> : <button type="button" className="button secondary jersey-pay-button" disabled={readOnly} aria-label={`${player.name} als bezahlt markieren`} onClick={() => onChange({ jerseyPaid: true })}>Als bezahlt markieren</button>}</div>
   </li>;
 }
@@ -517,7 +519,7 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
   const meckatzerUsed = meckatzerCratesUsed(beerEntries);
   const meckatzerRemaining = Math.max(0, MECKATZER_CRATES - meckatzerUsed);
   const sortedBeerEntries = [...beerEntries].sort((first, second) => second.date.localeCompare(first.date));
-  const jerseys = jerseyOverview(data.players);
+  const jerseys = jerseyOverview(data.players, JERSEYS);
 
   return <div className="app">
     <header className="topbar">
@@ -584,9 +586,12 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
     </main> : view === 'jerseys' ? <main className="team-page teamlife-page">
       <div className="breadcrumb"><button type="button" className="text-button" onClick={() => setView('matches')}>Spieltage</button><ChevronRight size={13} /><span>Trikots</span></div>
       <div className="team-heading"><div><span className="eyebrow">MANNSCHAFT</span><h1>Trikots</h1><p>Trikotnummern und Zahlungen im Überblick</p></div></div>
-      <section className="beer-summary" aria-label="Bezahlte Trikots"><Euro size={19} /><div><strong>{euro(jerseys.paidTotal)}</strong><span>Bezahlt · 35 € pro Spieler</span></div></section>
+      <section className="beer-summary" aria-label="Bezahlte Trikots"><Euro size={19} /><div><strong>{euro(jerseys.paidTotal)}</strong><span>Bezahlt · 35 € pro Trikot</span></div></section>
+      <section className="beer-history" aria-label="Alle Trikots"><h2>Alle Trikots <span>{jerseys.jerseys.length}</span></h2>
+        {jerseys.jerseys.length ? <ul className="jersey-inventory">{jerseys.jerseys.map(jersey => <li key={jersey.number} className={jersey.owners.length ? 'is-assigned' : ''}><strong>{jersey.number}</strong><div className="jersey-info"><span>{jersey.owners.length ? jersey.owners.map(owner => owner.name).join(', ') : 'Frei'}{!jersey.configured && ' (nicht in Konfiguration)'}</span>{(jersey.size || jersey.libero) && <small>{[jersey.size, jersey.libero && 'Libero'].filter(Boolean).join(' · ')}</small>}</div></li>)}</ul> : <p className="empty-copy">Keine Trikots in der Konfiguration.</p>}
+      </section>
       <section className="beer-history" aria-label="Trikotliste"><h2>Spieler <span>{jerseys.players.length}</span></h2>
-        {jerseys.players.length ? <ul className="jersey-list">{jerseys.players.map(player => <JerseyRow key={player.id} player={player} readOnly={readOnly} onChange={patch => commit({ ...data, players: data.players.map(item => item.id === player.id ? { ...item, ...patch } : item) })} onRevertPayment={() => setDialog({ type: 'revertJerseyPayment', player })} />)}</ul> : <p className="empty-copy">Noch keine Spieler angelegt.</p>}
+        {jerseys.players.length ? <ul className="jersey-list">{jerseys.players.map(player => <JerseyRow key={player.id} player={player} players={data.players} readOnly={readOnly} onChange={patch => commit({ ...data, players: data.players.map(item => item.id === player.id ? { ...item, ...patch } : item) })} onRevertPayment={() => setDialog({ type: 'revertJerseyPayment', player })} />)}</ul> : <p className="empty-copy">Noch keine Spieler angelegt.</p>}
       </section>
     </main> : view === 'vlw' ? <VlwBrowser readOnly={readOnly} /> : view === 'expenses' ? <main className="team-page expenses-page">
       <div className="breadcrumb">Dein Team <ChevronRight size={13} /><span>Finanzen</span></div>
@@ -625,7 +630,7 @@ export default function App({ initialData, persist, cloudStatus, readOnly = fals
     </Modal>}
     {dialog?.type === 'beerEntry' && <BeerEntryForm key={dialog.entry?.id || 'new-beer-entry'} data={data} entry={dialog.entry} onClose={closeDialog} onSave={next => { if (commit(next, dialog.entry ? 'Biereintrag aktualisiert.' : 'Kiste eingetragen.')) closeDialog(); }} />}
     {dialog?.type === 'deleteBeerEntry' && <Modal title="Biereintrag löschen?" onClose={closeDialog}><p className="confirm-copy">Der Eintrag von {dialog.playerName} wird endgültig gelöscht.</p><div className="modal-actions"><button type="button" className="button secondary" onClick={closeDialog}>Abbrechen</button><button type="button" className="button danger" disabled={readOnly} onClick={() => { if (commit({ ...data, beerEntries: beerEntries.filter(entry => entry.id !== dialog.entry.id) }, 'Biereintrag gelöscht.')) closeDialog(); }}><Trash2 size={16} />Endgültig löschen</button></div></Modal>}
-    {dialog?.type === 'revertJerseyPayment' && <Modal title="Trikotzahlung zurücksetzen?" onClose={closeDialog}><p className="confirm-copy">Die Zahlung von {dialog.player.name} wird wieder als offen markiert. Die bezahlte Gesamtsumme verringert sich um 35 €.</p><div className="modal-actions"><button type="button" className="button secondary" autoFocus onClick={closeDialog}>Abbrechen</button><button type="button" className="button danger" disabled={readOnly} onClick={() => { if (commit({ ...data, players: data.players.map(player => player.id === dialog.player.id ? { ...player, jerseyPaid: false } : player) }, 'Trikotzahlung zurückgesetzt.')) closeDialog(); }}>Zahlung zurücksetzen</button></div></Modal>}
+    {dialog?.type === 'revertJerseyPayment' && <Modal title="Trikotzahlung zurücksetzen?" onClose={closeDialog}><p className="confirm-copy">Die Zahlung von {dialog.player.name} wird wieder als offen markiert. Die bezahlte Gesamtsumme verringert sich um {euro(Math.max(1, parseJerseyNumbers(dialog.player.jerseyNumber).length) * 35)}.</p><div className="modal-actions"><button type="button" className="button secondary" autoFocus onClick={closeDialog}>Abbrechen</button><button type="button" className="button danger" disabled={readOnly} onClick={() => { if (commit({ ...data, players: data.players.map(player => player.id === dialog.player.id ? { ...player, jerseyPaid: false } : player) }, 'Trikotzahlung zurückgesetzt.')) closeDialog(); }}>Zahlung zurücksetzen</button></div></Modal>}
     {dialog?.type === 'player' && <PlayerForm key={dialog.player?.id || 'new'} data={data} player={dialog.player} fromRoster={dialog.fromRoster} onClose={closeDialog} onSave={(next, playerId) => {
       const final = playerId ? addEntry(next, selectedId, playerId) : next;
       if (commit(final, dialog.player ? 'Spieler aktualisiert.' : 'Spieler angelegt.')) closeDialog();

@@ -33,8 +33,10 @@
  *   id: Text                           Eindeutig; wird von anderen Daten referenziert
  *   name: Text                         Ausgefüllt und innerhalb des Teams eindeutig
  *   isExemptFromPoints?: Ja/Nein        Außerhalb der Punktewertung; Standard: nein
- *   jerseyNumber?: Text               Trikotnummer aus Ziffern; leer = nicht eingetragen
- *   jerseyPaid?: Ja/Nein               Trikot bezahlt; Standard: nein, getrennt von der Kasse
+ *   jerseyNumber?: Text               Trikotnummern aus Ziffern, mehrere mit Komma getrennt ("7, 10");
+ *                                      leer = nicht eingetragen. Die existierenden Trikots stehen in
+ *                                      jerseys.config.js; die Oberfläche lässt nur diese zu.
+ *   jerseyPaid?: Ja/Nein               Trikots bezahlt; Standard: nein, getrennt von der Kasse
  * }
  *
  * Spieltag {
@@ -284,10 +286,51 @@ export function normalizedName(name) {
   return name.trim().replace(/\s+/g, ' ').toLocaleLowerCase('de-DE');
 }
 
-export function jerseyOverview(players) {
+const JERSEY_LIST_PATTERN = /^\d*(\s*,\s*\d*)*$/;
+const jerseyKey = number => String(Number(number));
+
+// Zerlegt "7, 10" in ['7', '10']; leere Teile (z. B. beim Tippen) werden ignoriert.
+export function parseJerseyNumbers(text) {
+  return String(text ?? '').split(',').map(part => part.trim()).filter(Boolean);
+}
+
+// Prüft eine Trikot-Eingabe gegen die konfigurierten Trikots; liefert Fehlertext oder ''.
+export function jerseyAssignmentError(text, playerId, players, available) {
+  if (!JERSEY_LIST_PATTERN.test(text)) return 'Bitte nur Nummern, getrennt durch Komma, eingeben.';
+  const numbers = parseJerseyNumbers(text).map(jerseyKey);
+  const known = new Set(available.map(jerseyKey));
+  const unknown = numbers.filter(number => !known.has(number));
+  if (unknown.length) return `Trikot ${unknown.join(', ')} existiert nicht.`;
+  const duplicate = numbers.find((number, index) => numbers.indexOf(number) !== index);
+  if (duplicate !== undefined) return `Trikot ${duplicate} ist doppelt eingetragen.`;
+  for (const other of players) {
+    if (other.id === playerId) continue;
+    const taken = parseJerseyNumbers(other.jerseyNumber).map(jerseyKey).find(number => numbers.includes(number));
+    if (taken !== undefined) return `Trikot ${taken} ist bereits ${other.name} zugewiesen.`;
+  }
+  return '';
+}
+
+// Speichert Trikots in der Schreibweise der Konfiguration, z. B. "7, 10".
+export function normalizeJerseyNumbers(text, available) {
+  const byKey = new Map(available.map(number => [jerseyKey(number), String(number)]));
+  return parseJerseyNumbers(text).map(number => byKey.get(jerseyKey(number)) ?? number).join(', ');
+}
+
+// configured: [{ number, size?, libero? }] aus der Konfiguration.
+export function jerseyOverview(players, configured = []) {
+  const owners = new Map();
+  for (const player of players) {
+    for (const number of parseJerseyNumbers(player.jerseyNumber)) owners.set(jerseyKey(number), [...(owners.get(jerseyKey(number)) || []), player]);
+  }
+  const known = new Map(configured.map(jersey => [jerseyKey(jersey.number), jersey]));
+  const jerseys = [...configured, ...[...owners.keys()].filter(key => !known.has(key)).map(number => ({ number }))]
+    .sort((first, second) => Number(first.number) - Number(second.number))
+    .map(jersey => ({ number: String(jersey.number), size: jersey.size || '', libero: Boolean(jersey.libero), owners: owners.get(jerseyKey(jersey.number)) || [], configured: known.has(jerseyKey(jersey.number)) }));
   return {
     players: [...players].sort((first, second) => Number(Boolean(first.jerseyPaid)) - Number(Boolean(second.jerseyPaid)) || first.name.localeCompare(second.name, 'de-DE')),
-    paidTotal: players.filter(player => player.jerseyPaid).length * 35,
+    jerseys,
+    paidTotal: players.filter(player => player.jerseyPaid).reduce((total, player) => total + Math.max(1, parseJerseyNumbers(player.jerseyNumber).length), 0) * 35,
   };
 }
 
@@ -311,7 +354,7 @@ export function validateState(state) {
     if (player.id === MECKATZER_SPONSOR_ID) throw new Error('Diese Spieler-ID ist für den Meckatzer-Sponsor reserviert.');
     if (typeof player.name !== 'string' || !normalizedName(player.name) || names.has(normalizedName(player.name))) throw new Error('Spielernamen müssen ausgefüllt und eindeutig sein. Bei gleichen Vornamen bitte Nachnamen ergänzen.');
     if (player.isExemptFromPoints !== undefined && typeof player.isExemptFromPoints !== 'boolean') throw new Error('Außerhalb der Wertung muss als Ja/Nein-Wert gespeichert sein.');
-    if (player.jerseyNumber !== undefined && (typeof player.jerseyNumber !== 'string' || !/^\d*$/.test(player.jerseyNumber))) throw new Error('Die Trikotnummer darf nur Ziffern enthalten.');
+    if (player.jerseyNumber !== undefined && (typeof player.jerseyNumber !== 'string' || !JERSEY_LIST_PATTERN.test(player.jerseyNumber))) throw new Error('Die Trikotnummer darf nur Ziffern enthalten, mehrere Trikots werden mit Komma getrennt.');
     if (player.jerseyPaid !== undefined && typeof player.jerseyPaid !== 'boolean') throw new Error('Der Trikot-Zahlungsstatus muss als Ja/Nein-Wert gespeichert sein.');
     playerIds.add(player.id);
     names.add(normalizedName(player.name));
